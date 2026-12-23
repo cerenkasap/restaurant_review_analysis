@@ -1,0 +1,60 @@
+"""Text cleaning, including the 2022 version kept for comparison."""
+
+from __future__ import annotations
+
+import re
+import string
+from functools import cache
+
+import nltk
+
+NEGATIONS = frozenset({"not", "no", "nor"})
+_NEGATION_PATTERN = re.compile(r"\b(?:not|no|never|nor|cannot|\w+n['’]?t)\b", re.IGNORECASE)
+_NT_LOOKALIKES = re.compile(r"^\w+nt$", re.IGNORECASE)
+_NT_WORDS = frozenset(
+    "dont didnt wont wasnt isnt cant couldnt wouldnt arent werent doesnt hasnt havent hadnt "
+    "shouldnt aint".split()
+)
+_PUNCTUATION = str.maketrans("", "", string.punctuation)
+
+
+def has_negation(text: str) -> bool:
+    """True if the text has an explicit negation such as "not", "never" or "didn't"."""
+    for word in _NEGATION_PATTERN.findall(text):
+        # "restaurant" and "want" end in "nt" too; only accept known forms without apostrophe.
+        if not _NT_LOOKALIKES.match(word) or word.lower() in _NT_WORDS:
+            return True
+    return False
+
+
+@cache
+def _nltk_resources():
+    for name in ("stopwords", "wordnet"):
+        try:
+            nltk.data.find(f"corpora/{name}.zip")
+        except LookupError:
+            nltk.download(name, quiet=True)
+    stopwords = frozenset(nltk.corpus.stopwords.words("english"))
+    return stopwords, nltk.WordNetLemmatizer()
+
+
+@cache
+def clean(text: str, keep_negations: bool = False) -> str:
+    """Repeat the 2022 cleaning: punctuation, lower case, stop words, lemmas.
+
+    NLTK's stop word list contains "not", "no" and "nor". ``keep_negations=True``
+    leaves those three in and changes nothing else.
+    """
+    stopwords, lemmatizer = _nltk_resources()
+    if keep_negations:
+        stopwords = stopwords - NEGATIONS
+    tokens = re.split(r"\W+", text.translate(_PUNCTUATION).lower())
+    return " ".join(lemmatizer.lemmatize(t) for t in tokens if t and t not in stopwords)
+
+
+def clean_2022(texts) -> list[str]:
+    return [clean(t) for t in texts]
+
+
+def clean_keep_negations(texts) -> list[str]:
+    return [clean(t, keep_negations=True) for t in texts]

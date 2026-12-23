@@ -1,121 +1,143 @@
-## Restaurant Review - Sentiment Analysis 🌮: Project Overview
+# Restaurant review sentiment
 
-Created a model that can classify a Restaurant Review as a Positive or a Negative review with **(77% Accuracy)** to detect polarity within the text.
+[![CI](https://github.com/cerenkasap/restaurant_review_analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/cerenkasap/restaurant_review_analysis/actions/workflows/ci.yml)
 
-Pulled over **1000 examples** from Kaggle using pandas and opendatasets libraries in python.
+Is a one-sentence restaurant review positive or negative? This project started in 2022 as a
+TF-IDF model with 77% accuracy. When I went back to its mistakes, I found that a standard cleaning step was
+deleting the word "not". Fixing that, and then moving to sentence embeddings, took
+cross-validated accuracy **from 78% to 90%** on the same reviews.
 
-Applied **Logistic Regression, Support Vector Classifier, Random Forest Classifier, Bernoulli Naive Bayes**, and **KNeighborsClassifier** and optimized using **GridSearchCV** to find the best model.
+| Review | After the 2022 cleaning |
+|---|---|
+| The crust is good. | `crust good` |
+| The crust is **not** good. | `crust good` |
 
-### Code Used
+NLTK's English stop word list contains "not", "no" and "nor", so these two reviews became the
+same input. No classifier could tell them apart, and the 2022 project had compared six.
 
-Python version: *Python 3.7.11* 
+## Results
 
-Packages: *pandas, opendatasets, seaborn, matplotlib, numpy, nltk, wordcloud, collections, imblearn.over_sampling, re, string and textblob*
+Every recipe was tested on the same splits: 5-fold cross-validation repeated 10 times. Each one
+ends in a logistic regression whose penalty is tuned inside the training folds.
 
-### Resources Used
+| Recipe | Accuracy | Gain over 2022, in points (95% interval) | Negation pairs both right |
+|---|:---:|:---:|:---:|
+| Always one class | 50.2% | | 0 of 48 |
+| 2022 cleaning + TF-IDF | 77.9% | | 0 of 48 |
+| 2022 cleaning, negations kept | 82.3% | +4.4 (1.9 to 6.9) | 36 of 48 |
+| Raw text, word TF-IDF | 81.6% | +3.6 (0.2 to 7.0) | 40 of 48 |
+| Raw text, character TF-IDF | 83.5% | +5.5 (2.9 to 8.1) | 28 of 48 |
+| **Sentence embeddings** | **90.0%** | **+12.0 (8.9 to 15.1)** | **42 of 48** |
 
-[The dataset from Kaggle](https://www.kaggle.com/d4rklucif3r/restaurant-reviews)
+A negation pair is two made-up sentences such as "The soup was fresh." and "The soup was not fresh."
+A recipe gets the pair only if it calls the first positive and the second negative.
 
-[Functions for Text Data Cleaning](https://towardsdatascience.com/natural-language-processing-nlp-for-machine-learning-d44498845d5b)
+![Accuracy of each recipe on reviews with and without a negation](reports/accuracy.png)
 
- 
-## Data Collection
-Used Kaggle to pull the datasets 1000 reviews with 2 columns:
-* Review             
-* Liked            
+What I take from this:
 
-![alt text](https://github.com/cerenkasap/restaurant_review_analysis/blob/master/images/l_of_reviews.png "Length of Reviews on Raw Data")
+- **Three words were worth 4 points.** Keeping "not", "no" and "nor" changes nothing else in the
+  2022 recipe.
+- **The 2022 model was worse than guessing on reviews with a negation.** 82% of those reviews are
+  negative, so always answering "negative" scores 82%. The 2022 recipe scored 69%.
+- **Negation is still the weak spot.** The final model gets 86% there, only 4 points above that
+  guess, against 91% on other reviews.
 
+## How it works
 
-## Data Cleaning
+```mermaid
+flowchart TD
+    data[("1,000 labelled reviews")] --> dedupe["Remove 5 repeated reviews"]
+    dedupe --> split["5-fold split, repeated 10 times"]
+    split -->|"4 training folds"| features["Turn text into features<br/>(TF-IDF or embeddings)"]
+    features --> tune["Tune and fit<br/>logistic regression"]
+    split -->|"1 test fold"| score["Score on unseen reviews"]
+    tune --> score
+    score --> reports["Write metrics, errors<br/>and figure"]
+    reports -->|"best recipe"| final["Fit on all 995 reviews"]
+    dedupe --> final
+    final --> cli["Command line tool"]
+```
 
-After pulling the data, I cleaned up the dataset to reduce noises in the dataset. The changes were made follows:
+The final recipe turns each review into 384 numbers with
+[all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), a small
+pretrained sentence encoder, and trains a logistic regression on them. The encoder is not
+fine-tuned. It runs locally on a CPU, with no API key.
 
-* Made lowercase the sentences, removed punctuations in the sentences, tokenized words, removed stop words from the sentences and lemmatized them.
+## Try it
 
+Needs Python 3.12 or newer. The first run downloads the encoder (about 80 MB).
 
+```bash
+git clone https://github.com/cerenkasap/restaurant_review_analysis
+cd restaurant_review_analysis
+pip install -e ".[dev]"
 
-## Exploratory Data Analysis
+restaurant-sentiment "The tacos were great" "The tacos were not great"
+```
 
-Visualized the cleaned data to see the trends.
+```
+positive  0.88  The tacos were great
+negative  0.12  The tacos were not great
+```
 
-* Created *WordCloud* for **Reviews**.
-![alt text](https://github.com/cerenkasap/restaurant_review_analysis/blob/master/images/wordcloud.png "Word Cloud")
+To repeat the experiment and the tests:
 
-* Created *Donut chart* for **Review** data.
-![alt text](https://github.com/cerenkasap/restaurant_review_analysis/blob/master/images/donut_chart.png "% of sentiments")
-It looks like our data is balanced.
+```bash
+python -m restaurant_sentiment.evaluate   # about 2 minutes on 4 cores
+python -m restaurant_sentiment.plot
+pytest
+```
 
-* Created *2-Gram Analysis Bar Graphs* for **Review** variables.
-![alt text](https://github.com/cerenkasap/restaurant_review_analysis/blob/master/images/p_2gram.png "2-gram of Reviews with Positive Reviews")
-![alt text](https://github.com/cerenkasap/restaurant_review_analysis/blob/master/images/n_2gram.png "2-gram of Reviews with Negative Reviews")
+## Where it still fails
 
+[`reports/errors.csv`](reports/errors.csv) lists the 99 reviews that the final model gets wrong in
+at least half of the repeats. The common kinds are:
 
-* Created a histogram for **Polarity Score** in Sentences
-![alt text](https://github.com/cerenkasap/restaurant_review_analysis/blob/master/images/polarity_score.png "Polarity Score in Sentences")
-Sentences with *negative* polarity will be in range of [-1, 0), *neutral* ones will be 0.0, and *positive* reviews will have the range of (0, 1).
+- **Praise phrased with a negative:** "You won't be disappointed.", "You can't beat that."
+- **Figures of speech:** "Omelets are to die for!", "The live music on Fridays totally blows."
+- **Lukewarm reviews:** "Food was average at best.", "The service here is fair at best."
+- **Spelling:** "Food was so gooodd."
 
-* Created a histogram for **Length of Sentences** 
-![alt text](https://github.com/cerenkasap/restaurant_review_analysis/blob/master/images/length_of_reviews.png "Length of Reviews")
-Based on this histogram, we know that our review has text length between approximately 20-80 characters.
+Some limits to keep in mind:
 
-* Created a histogram for **Word Counts** in Sentences
-![alt text](https://github.com/cerenkasap/restaurant_review_analysis/blob/master/images/word_counts.png "Word Counts in Reviews")
-From the figure above, we infer that most of the reviews consist of 1 word to 10 words. 
+- The data is 995 short sentences, half positive and half negative. Real reviews are longer and mostly
+  not balanced, so expect different numbers there.
+- I picked the final recipe with the same cross-validation that scores it, so 90% may be slightly
+  optimistic. The gap to the next recipe is much larger than that effect is likely to be.
+- There is no "neutral" or "mixed" class.
 
-## Feature Extraction (Vectorization)
+## What was wrong in 2022
 
-Created text features with *Term Frequency - Inverse Document Frequency (TF-IDF), Bag-of-Words, and N-Gram* then saved them in different dataframes.
+The original scripts are in [`legacy_2022/`](legacy_2022). Rerunning that model gives the same 77%
+on its 200 test reviews. These were the problems:
 
+| Problem | Effect | Now |
+|---|---|---|
+| Stop word removal deleted "not" | Opposite reviews became identical | The final recipe reads the raw text |
+| TF-IDF was fitted on all reviews before the split | Test text leaked into the features. The effect was small: a clean fit scores 78% | Features are fitted inside each training fold |
+| One split with 200 test reviews | The 95% margin is about 6 points either way | 50 train and test splits, with intervals |
+| Confusion matrix labels were swapped | "Positive" and "Negative" were the wrong way round | Rebuilt from the predictions |
+| 79% was described as training accuracy | It was the cross-validation score. Training accuracy was 95% | Only scores on unseen reviews are reported |
 
-## Model Building
+## Project layout
 
-Data were split into **train (80%)** and **test (20%)** sets.
+```
+data/                         the labelled reviews
+src/restaurant_sentiment/
+    data.py                   loading and removing repeats
+    text.py                   the 2022 cleaning and negation detection
+    embeddings.py             the sentence encoder
+    models.py                 the recipes that are compared
+    evaluate.py               cross-validation, intervals and negation pairs
+    plot.py                   the figure
+    predict.py                training the final model and the command line tool
+reports/                      metrics, errors and the figure
+legacy_2022/                  the original scripts and notebook
+tests/
+```
 
-## Model Performance Evalution
-I used six models *(Decision Tree Classifier, Logistic Regression, Support Vector Classifier, Random Forest Classifier, Bernoulli Bayes, and KNeighborsClassifier)* to predict the sentiment and evaluated them by using *Cross Validation Accuracy Score* with three different vectorized data. 
+## Data
 
-I applied cross_val_score to different model with vectorized data combinations to choose the model with the best accuracy score. 
-
-Logistic Regression model with TF-IDF vectorized data performed better than any other models in this project.
-
-
-|Model                                       |Cross Validation Accuracy Score|  
-| -------------                              |:-----------------:|                       
-|Decision Tree with Bag of Words data         |0.7   |
-|Decision Tree with TF-IDF data               |0.7025|
-|Decision Tree with N-gram data               |0.5800|
-|Logistic Regression with Bag of Words data   |0.7762|
-|Logistic Regression with TF-IDF data         |0.7938|
-|Logistic Regression with N-gram data         |0.5713|
-|SVC with Bag of Words data                   |0.7775|
-|SVC with TF-IDF data                         |0.7863|
-|SVC with N-gram data                         |0.58  |
-|Random Forest with Bag of Words data         |0.7475|
-|Random Forest with TF-IDF data               |0.7613|
-|Random Forest with N-gram data               |0.5763|
-|Naive Bayes with Bag of Words data           |0.7562|
-|Naive Bayes with TF-IDF data                 |0.7562|
-|Naive Bayes with N-gram data                 |0.5725|
-|K-Neighbors with Bag of Words data           |0.6788|
-|K-Neighbors with TF-IDF data                 |0.7263|
-|K-Neighbors with N-gram data                 |0.5163|
-
-
-## Hyperparameter Tuning
-
-We got the best accuracy **79.12%** with GridSearchCV and find the optimal hyperparameters.
-
-## Best Model
-
-Applied Logistic Regression model with the optimal hyperparameters and got **77%** Test Accuracy score.
-
-## Confusion Matrix
-![alt text](https://github.com/cerenkasap/restaurant_review_analysis/blob/master/images/confusion_matrix.png "Confusion Matrix of Restaurent Review Analysis")
-
-The Confusion Matrix above shows that our model needs to be improved to categorize reviews better.
-
-Since the accuracy on the training data **(79%)** is higher than the accuracy on the test data **(77%)**, we can say our model is **overfitting** and needs to be improved.
-
-Thanks for reading :) 
-
+[Restaurant Reviews on Kaggle](https://www.kaggle.com/d4rklucif3r/restaurant-reviews): 1,000
+sentences, 500 positive and 500 negative. The code is under the [MIT license](LICENSE).

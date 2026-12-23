@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "restaurant-sentiment"
+version = "1.0.0"
+description = "Sentiment classification of short restaurant reviews, with an evaluation of what the text cleaning throws away"
+requires-python = ">=3.12"
+dependencies = [
+    "joblib>=1.4",
+    "matplotlib>=3.8",
+    "nltk>=3.9",
+    "numpy>=1.26",
+    "onnxruntime>=1.18",
+    "pandas>=2.2",
+    "scikit-learn>=1.10",
+    "scipy>=1.12",
+    "tokenizers>=0.19",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+restaurant-sentiment = "restaurant_sentiment.predict:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["legacy_2022"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["model: needs the 80 MB sentence encoder (downloaded on first use)"]
