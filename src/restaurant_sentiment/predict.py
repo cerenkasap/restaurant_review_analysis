@@ -12,9 +12,7 @@ from pathlib import Path
 
 import joblib
 
-from .data import ROOT
-
-MODEL_PATH = ROOT / "artifacts" / "model.joblib"
+MODEL_PATH = Path("artifacts/model.joblib")
 
 
 def load_model(path: Path = MODEL_PATH):
