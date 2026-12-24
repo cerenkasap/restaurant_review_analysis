@@ -27,12 +27,21 @@ def has_negation(text: str) -> bool:
     return False
 
 
+def _is_installed(name: str) -> bool:
+    """NLTK keeps a corpus as a folder or as a zip file, depending on how it was installed."""
+    for path in (f"corpora/{name}", f"corpora/{name}.zip"):
+        try:
+            nltk.data.find(path)
+            return True
+        except LookupError:
+            pass
+    return False
+
+
 @cache
 def _nltk_resources():
     for name in ("stopwords", "wordnet"):
-        try:
-            nltk.data.find(f"corpora/{name}.zip")
-        except LookupError:
+        if not _is_installed(name):
             nltk.download(name, quiet=True)
     stopwords = frozenset(nltk.corpus.stopwords.words("english"))
     return stopwords, nltk.WordNetLemmatizer()

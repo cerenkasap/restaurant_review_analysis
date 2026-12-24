@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import pytest
 
 from restaurant_sentiment.text import clean, has_negation
@@ -23,3 +26,13 @@ def test_negation_is_found(text):
 )
 def test_words_that_only_look_like_negation(text):
     assert not has_negation(text)
+
+
+@pytest.mark.parametrize("module", ["api", "predict", "gate", "drift"])
+def test_the_released_image_needs_no_training_libraries(module):
+    """The image leaves out pandas and matplotlib."""
+    code = (
+        "import sys; sys.modules.update(dict.fromkeys(['pandas', 'matplotlib']));"
+        f"import restaurant_sentiment.{module}"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
