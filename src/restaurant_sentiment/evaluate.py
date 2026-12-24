@@ -76,7 +76,11 @@ def pair_result(model, texts, labels) -> dict:
     }
 
 
-def main() -> None:
+def summarise(names: list[str] | None = None) -> tuple[dict, pd.DataFrame, np.ndarray]:
+    """Cross-validate the named recipes (all of them by default).
+
+    Returns the metrics, the reviews, and the final recipe's predictions for each repeat.
+    """
     reviews = load_reviews()
     texts = reviews["text"].to_numpy(dtype=object)
     labels = reviews["label"].to_numpy()
@@ -85,6 +89,8 @@ def main() -> None:
     splitter = RepeatedStratifiedKFold(n_splits=FOLDS, n_repeats=REPEATS, random_state=0)
     splits = list(splitter.split(texts, labels))
     recipes = build_recipes(dict(zip(texts, embed(list(texts)), strict=True)))
+    if names:
+        recipes = {name: recipes[name] for name in names}
 
     results, fold_scores, tables = {}, {}, {}
     for name, model in recipes.items():
@@ -102,8 +108,8 @@ def main() -> None:
         print(f"{name:32} {scores.mean():.3f}")
 
     for name in results:
-        difference = fold_scores[name] - fold_scores[REFERENCE]
         if name != REFERENCE:
+            difference = fold_scores[name] - fold_scores[REFERENCE]
             low, high = corrected_interval(difference, 1 / FOLDS)
             gain = {"mean": difference.mean(), "low": low, "high": high}
             results[name]["gain_over_2022"] = gain
@@ -123,17 +129,21 @@ def main() -> None:
         "final_confusion_matrix_rows_true_negative_positive": matrix.tolist(),
         "recipes": results,
     }
-    REPORTS.mkdir(exist_ok=True)
     rounded = json.loads(json.dumps(metrics), parse_float=lambda x: round(float(x), 4))
-    (REPORTS / "metrics.json").write_text(json.dumps(rounded, indent=2) + "\n")
+    return rounded, reviews.assign(has_negation=negated), tables[FINAL]
 
-    wrong_share = (tables[FINAL] != labels).mean(axis=0)
-    errors = pd.DataFrame(
-        {"text": texts, "label": labels, "wrong_share": wrong_share, "has_negation": negated}
-    )
+
+def main() -> None:
+    metrics, reviews, predictions = summarise()
+    REPORTS.mkdir(exist_ok=True)
+    (REPORTS / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
+
+    wrong_share = (predictions != reviews["label"].to_numpy()).mean(axis=0)
+    errors = reviews.assign(wrong_share=wrong_share)
     errors = errors[errors["wrong_share"] >= 0.5].sort_values(
         ["wrong_share", "text"], ascending=[False, True]
     )
+    errors = errors[["text", "label", "wrong_share", "has_negation"]]
     errors.to_csv(REPORTS / "errors.csv", index=False)
     print(f"{len(errors)} reviews are wrong in at least half of the repeats")
 
