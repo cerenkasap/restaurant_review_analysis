@@ -91,8 +91,8 @@ class LiveDrift:
 
 
 def check(texts: list[str], bundle: dict) -> dict:
-    vectors = bundle["new"][:-1].transform(texts)
-    scores = bundle["new"][-1].predict_proba(vectors)[:, 1]
+    vectors = bundle["model"][:-1].transform(texts)
+    scores = bundle["model"][-1].predict_proba(vectors)[:, 1]
     values = compare(
         describe(texts, vectors, scores, bundle["profile"]["centre"]), bundle["profile"]
     )

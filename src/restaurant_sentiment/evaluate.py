@@ -17,7 +17,7 @@ from sklearn.model_selection import RepeatedStratifiedKFold
 
 from .data import ROOT, load_reviews
 from .embeddings import embed
-from .models import FINAL, REFERENCE, build_recipes
+from .models import BASELINE, FINAL, build_recipes
 from .text import has_negation
 
 FOLDS, REPEATS = 5, 10
@@ -108,11 +108,11 @@ def summarise(names: list[str] | None = None) -> tuple[dict, pd.DataFrame, np.nd
         print(f"{name:32} {scores.mean():.3f}")
 
     for name in results:
-        if name != REFERENCE:
-            difference = fold_scores[name] - fold_scores[REFERENCE]
+        if name != BASELINE:
+            difference = fold_scores[name] - fold_scores[BASELINE]
             low, high = corrected_interval(difference, 1 / FOLDS)
             gain = {"mean": difference.mean(), "low": low, "high": high}
-            results[name]["gain_over_2022"] = gain
+            results[name]["gain_over_baseline"] = gain
 
     matrix = sum(confusion_matrix(labels, row) for row in tables[FINAL]) / REPEATS
     metrics = {

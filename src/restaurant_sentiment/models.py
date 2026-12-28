@@ -10,7 +10,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
 
 from .embeddings import SentenceEmbedder
-from .text import clean_2022, clean_keep_negations
+from .text import remove_stop_words, remove_stop_words_keep_negations
 
 # Strength of the L2 penalty (1/C in older versions of scikit-learn).
 ALPHA_GRID = [0.03, 0.1, 0.3, 1, 3, 10]
@@ -24,21 +24,25 @@ def _tuned(steps) -> GridSearchCV:
 
 
 def build_recipes(known_embeddings=None) -> dict:
+    """Return every recipe by name. "Counts" are TF-IDF weights of the words or characters."""
     return {
         "Always one class": DummyClassifier(strategy="most_frequent"),
-        "2022 cleaning + TF-IDF": _tuned(
-            [("clean", FunctionTransformer(clean_2022)), ("tfidf", TfidfVectorizer())]
+        "Stop words removed": _tuned(
+            [("clean", FunctionTransformer(remove_stop_words)), ("tfidf", TfidfVectorizer())]
         ),
-        "2022 cleaning, negations kept": _tuned(
-            [("clean", FunctionTransformer(clean_keep_negations)), ("tfidf", TfidfVectorizer())]
+        "Stop words removed, negations kept": _tuned(
+            [
+                ("clean", FunctionTransformer(remove_stop_words_keep_negations)),
+                ("tfidf", TfidfVectorizer()),
+            ]
         ),
-        "Raw text, word TF-IDF": _tuned([("tfidf", TfidfVectorizer())]),
-        "Raw text, character TF-IDF": _tuned(
+        "Word counts": _tuned([("tfidf", TfidfVectorizer())]),
+        "Character counts": _tuned(
             [("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), sublinear_tf=True))]
         ),
         "Sentence embeddings": _tuned([("embed", SentenceEmbedder(known_embeddings))]),
     }
 
 
-REFERENCE = "2022 cleaning + TF-IDF"
+BASELINE = "Word counts"
 FINAL = "Sentence embeddings"

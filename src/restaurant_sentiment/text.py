@@ -1,12 +1,10 @@
-"""Text cleaning, including the 2022 version kept for comparison."""
+"""Negation detection, and the standard text cleaning that the evaluation compares."""
 
 from __future__ import annotations
 
 import re
 import string
 from functools import cache
-
-import nltk
 
 NEGATIONS = frozenset({"not", "no", "nor"})
 _NEGATION_PATTERN = re.compile(r"\b(?:not|no|never|nor|cannot|\w+n['’]?t)\b", re.IGNORECASE)
@@ -29,6 +27,8 @@ def has_negation(text: str) -> bool:
 
 def _is_installed(name: str) -> bool:
     """NLTK keeps a corpus as a folder or as a zip file, depending on how it was installed."""
+    import nltk
+
     for path in (f"corpora/{name}", f"corpora/{name}.zip"):
         try:
             nltk.data.find(path)
@@ -40,6 +40,8 @@ def _is_installed(name: str) -> bool:
 
 @cache
 def _nltk_resources():
+    import nltk  # only the evaluation needs it, so the released image leaves it out
+
     for name in ("stopwords", "wordnet"):
         if not _is_installed(name):
             nltk.download(name, quiet=True)
@@ -49,7 +51,7 @@ def _nltk_resources():
 
 @cache
 def clean(text: str, keep_negations: bool = False) -> str:
-    """Repeat the 2022 cleaning: punctuation, lower case, stop words, lemmas.
+    """Apply the usual cleaning: drop punctuation and stop words, lower case, lemmas.
 
     NLTK's stop word list contains "not", "no" and "nor". ``keep_negations=True``
     leaves those three in and changes nothing else.
@@ -61,9 +63,9 @@ def clean(text: str, keep_negations: bool = False) -> str:
     return " ".join(lemmatizer.lemmatize(t) for t in tokens if t and t not in stopwords)
 
 
-def clean_2022(texts) -> list[str]:
+def remove_stop_words(texts) -> list[str]:
     return [clean(t) for t in texts]
 
 
-def clean_keep_negations(texts) -> list[str]:
+def remove_stop_words_keep_negations(texts) -> list[str]:
     return [clean(t, keep_negations=True) for t in texts]

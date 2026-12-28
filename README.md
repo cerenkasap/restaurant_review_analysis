@@ -2,52 +2,53 @@
 
 [![CI](https://github.com/cerenkasap/restaurant_review_analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/cerenkasap/restaurant_review_analysis/actions/workflows/ci.yml)
 
-Is a one-sentence restaurant review positive or negative? This project started in 2022 as a
-TF-IDF model with 77% accuracy. When I went back to its mistakes, I found that a standard cleaning step was
-deleting the word "not". Fixing that, and then moving to sentence embeddings, took
-cross-validated accuracy **from 78% to 90%** on the same reviews.
+Tells whether a short restaurant review is positive or negative, and shows which words decided it.
+It gets **90%** of unseen reviews right, against 82% for a model that counts words and 50% for
+always giving the same answer.
 
-**[Try the live demo](https://reviews.cerenkasap.ca):** type a review and watch both models read it.
+**[Try the live demo](https://reviews.cerenkasap.ca)**
 
-| Review | After the 2022 cleaning |
-|---|---|
-| The crust is good. | `crust good` |
-| The crust is **not** good. | `crust good` |
+[![Demo: a review is marked positive, with the words that decided it highlighted](docs/demo.png)](https://reviews.cerenkasap.ca)
 
-NLTK's English stop word list contains "not", "no" and "nor", so these two reviews became the
-same input. No classifier could tell them apart, and the 2022 project had compared six.
+A restaurant with hundreds of reviews could use a model like this to find the unhappy ones first. The hard part is
+that small words change everything: "good" and "not good" share almost every word and mean the
+opposite.
 
-The demo runs both models side by side and shows what each one reads:
+## Choices
 
-[![Demo: the 2022 model reads "crust good" and says positive, the rebuilt model says negative](docs/demo.png)](https://reviews.cerenkasap.ca)
+- **Sentence embeddings instead of word counts.** A small pretrained encoder turns each review into
+  384 numbers that capture its meaning, and a logistic regression learns from them. With only 995
+  labelled reviews, borrowing what a pretrained model already knows is worth 8 points of accuracy.
+- **No text cleaning.** Removing stop words is a standard step, but the usual list contains "not",
+  "no" and "nor". In my tests it lowered a word-count model from 82% to 78%.
+- **A frozen encoder on a CPU.** It needs no graphics card, no API key and about 300 MB of memory, so it
+  can run on a small server. Fine-tuning is a possible next step.
+- **A separate score for negation.** One average would hide the hardest reviews, so I score them on
+  their own and block a release that gets worse at them.
 
 ## Results
 
 Every recipe was tested on the same splits: 5-fold cross-validation repeated 10 times. Each one
-ends in a logistic regression whose penalty is tuned inside the training folds.
+ends in a logistic regression whose penalty is tuned inside the training folds. "Counts" are TF-IDF
+weights.
 
-| Recipe | Accuracy | Gain over 2022, in points (95% interval) | Negation pairs both right |
+| Recipe | Accuracy | Gain over word counts, in points (95% interval) | Negation pairs both right |
 |---|:---:|:---:|:---:|
 | Always one class | 50.2% | | 0 of 48 |
-| 2022 cleaning + TF-IDF | 77.9% | | 0 of 48 |
-| 2022 cleaning, negations kept | 82.3% | +4.4 (1.9 to 6.9) | 36 of 48 |
-| Raw text, word TF-IDF | 81.6% | +3.6 (0.2 to 7.0) | 40 of 48 |
-| Raw text, character TF-IDF | 83.5% | +5.5 (2.9 to 8.1) | 28 of 48 |
-| **Sentence embeddings** | **90.0%** | **+12.0 (8.9 to 15.1)** | **42 of 48** |
+| Word counts, stop words removed | 77.9% | -3.6 (-7.0 to -0.2) | 0 of 48 |
+| Word counts, stop words removed but negations kept | 82.3% | +0.7 (-2.1 to 3.5) | 36 of 48 |
+| Word counts (baseline) | 81.6% | | 40 of 48 |
+| Character counts | 83.5% | +1.9 (-0.3 to 4.1) | 28 of 48 |
+| **Sentence embeddings** | **90.0%** | **+8.4 (5.4 to 11.5)** | **42 of 48** |
 
 A negation pair is two made-up sentences such as "The soup was fresh." and "The soup was not fresh."
 A recipe gets the pair only if it calls the first positive and the second negative.
 
 ![Accuracy of each recipe on reviews with and without a negation](reports/accuracy.png)
 
-What I take from this:
-
-- **Three words were worth 4 points.** Keeping "not", "no" and "nor" changes nothing else in the
-  2022 recipe.
-- **The 2022 model was worse than guessing on reviews with a negation.** 82% of those reviews are
-  negative, so always answering "negative" scores 82%. The 2022 recipe scored 69%.
-- **Negation is still the weak spot.** The final model gets 86% there, only 4 points above that
-  guess, against 91% on other reviews.
+**Negation is still the weak spot.** The model gets 86% of those reviews right, against 91% of the
+others. Because 82% of reviews with a negation are negative, always answering "negative" would
+already score 82% there.
 
 ## How it works
 
@@ -66,22 +67,21 @@ flowchart TB
     A --> L[Live metrics and drift<br/>GET /metrics]
 ```
 
-The final recipe turns each review into 384 numbers with
-[all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), a small
-pretrained sentence encoder, and trains a logistic regression on them. The encoder is not
-fine-tuned. It runs locally on a CPU, with no API key. The scores come from cross-validation, and the
-released model is then fitted on all 995 reviews.
+The encoder is [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2).
+The scores come from cross-validation, and the released model is then fitted on all 995 reviews. To
+show which words mattered, the demo scores the review again without each word and measures how far
+the answer moves.
 
 ## MLOps
 
 | Need | How it works here |
 |---|---|
 | Retraining | [`release-model.yml`](.github/workflows/release-model.yml) retrains when data, code or dependencies change on `master`, or on request |
-| Quality gate | [`gate.py`](src/restaurant_sentiment/gate.py) stops the release if accuracy is below 87%, if fewer than 36 of the 48 negation pairs are right, or if accuracy falls clearly below the released model |
+| Quality gate | [`gate.py`](src/restaurant_sentiment/gate.py) stops the release if accuracy is below 87%, if fewer than 36 of the 48 negation pairs are right, if counting words handles negation as well, or if accuracy falls clearly below the released model |
 | Versioning | Each [release](https://github.com/cerenkasap/restaurant_review_analysis/releases) holds the model, its metrics and the hash of its training data, with a matching Docker image |
 | Rollback | Run the image of an earlier version. `GET /health` shows which version is live |
 | Drift | [`drift.py`](src/restaurant_sentiment/drift.py) compares new reviews with the training reviews on length, negation, meaning and score. It can check a file, and the API checks the last 500 live reviews |
-| Live monitoring | `GET /metrics` reports drift, request times, scores and how often the two models disagree, in the Prometheus format |
+| Live monitoring | `GET /metrics` reports drift, request times and scores in the Prometheus format |
 
 Pull requests run the same build and gate, so a worse model is caught before it is merged. The
 image is also started on ARM, because the demo server uses ARM processors.
@@ -143,26 +143,13 @@ Some limits to keep in mind:
   optimistic. The gap to the next recipe is much larger than that effect is likely to be.
 - There is no "neutral" or "mixed" class.
 
-## What was wrong in 2022
-
-The original scripts are in [`legacy_2022/`](legacy_2022). Rerunning that model gives the same 77%
-on its 200 test reviews. These were the problems:
-
-| Problem | Effect | Now |
-|---|---|---|
-| Stop word removal deleted "not" | Opposite reviews became identical | The final recipe reads the raw text |
-| TF-IDF was fitted on all reviews before the split | Test text leaked into the features. The effect was small: a clean fit scores 78% | Features are fitted inside each training fold |
-| One split with 200 test reviews | The 95% margin is about 6 points either way | 50 train and test splits, with intervals |
-| Confusion matrix labels were swapped | "Positive" and "Negative" were the wrong way round | Rebuilt from the predictions |
-| 79% was described as training accuracy | It was the cross-validation score. Training accuracy was 95% | Only scores on unseen reviews are reported |
-
 ## Project layout
 
 ```
 data/                         the labelled reviews
 src/restaurant_sentiment/
     data.py                   loading and removing repeats
-    text.py                   the 2022 cleaning and negation detection
+    text.py                   negation detection, and the cleaning that is compared
     embeddings.py             the sentence encoder
     models.py                 the recipes that are compared
     evaluate.py               cross-validation, intervals and negation pairs
@@ -170,12 +157,12 @@ src/restaurant_sentiment/
     train.py                  fits the released models
     gate.py                   decides whether a model may be released
     drift.py                  compares new reviews with the training reviews
-    explain.py                what each model reads, and which words matter
+    explain.py                which words moved the answer
     api.py, static/           the demo page and its API
     predict.py                the command line tool
 scripts/, deploy/             building, checking and running the Docker image
 reports/                      metrics, errors and the figure
-legacy_2022/                  the original scripts and notebook
+legacy_2022/                  the first version of this project, from 2022
 tests/
 ```
 
