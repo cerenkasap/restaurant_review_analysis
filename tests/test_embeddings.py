@@ -24,11 +24,16 @@ def test_padding_does_not_change_a_vector():
 
 
 @pytest.mark.model
-def test_command_line_flips_with_negation(tmp_path, monkeypatch, capsys):
+def test_command_line_flips_with_negation(bundle, monkeypatch, capsys):
     from restaurant_sentiment import predict
 
-    monkeypatch.setattr(predict, "load_model", lambda: predict.train(tmp_path / "model.joblib"))
+    monkeypatch.setattr(predict, "load_model", lambda: bundle["new"])
     predict.main(["The food was great.", "The food was not great."])
     first, second = capsys.readouterr().out.splitlines()
     assert first.startswith("positive")
     assert second.startswith("negative")
+
+
+@pytest.mark.model
+def test_saved_model_does_not_hold_the_reviews(bundle):
+    assert bundle["new"]["embed"].known is None

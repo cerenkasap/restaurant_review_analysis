@@ -1,0 +1,8 @@
+.git
+.venv
+.cache
+artifacts
+image-artifacts
+legacy_2022
+reports
+docs

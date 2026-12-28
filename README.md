@@ -15,6 +15,10 @@ cross-validated accuracy **from 78% to 90%** on the same reviews.
 NLTK's English stop word list contains "not", "no" and "nor", so these two reviews became the
 same input. No classifier could tell them apart, and the 2022 project had compared six.
 
+The demo page runs both models side by side and shows what each one reads:
+
+![Demo: the 2022 model reads "crust good" and says positive, the rebuilt model says negative](docs/demo.png)
+
 ## Results
 
 Every recipe was tested on the same splits: 5-fold cross-validation repeated 10 times. Each one
@@ -46,34 +50,59 @@ What I take from this:
 ## How it works
 
 ```mermaid
-flowchart TD
-    data[("1,000 labelled reviews")] --> dedupe["Remove 5 repeated reviews"]
-    dedupe --> split["5-fold split, repeated 10 times"]
-    split -->|"4 training folds"| features["Turn text into features<br/>(TF-IDF or embeddings)"]
-    features --> tune["Tune and fit<br/>logistic regression"]
-    split -->|"1 test fold"| score["Score on unseen reviews"]
-    tune --> score
-    score --> reports["Write metrics, errors<br/>and figure"]
-    reports -->|"best recipe"| final["Fit on all 995 reviews"]
-    dedupe --> final
-    final --> cli["Command line tool"]
+flowchart TB
+    P([Data, code or library<br/>changes on master]) --> D[Remove repeated reviews]
+    D --> S[5-fold split,<br/>repeated 10 times]
+    S -->|4 training folds| T[Turn text into features,<br/>tune and fit]
+    S -->|1 test fold| E[Score unseen reviews]
+    T --> E
+    E --> G{Quality gate}
+    G -->|worse| X[Stop: keep the<br/>released model]
+    G -->|passes| V[(Versioned release:<br/>model, metrics, image)]
+    V -.->|metrics to beat| G
+    V --> A[Demo page and API<br/>in Docker]
+    A --> L[Live metrics and drift<br/>GET /metrics]
 ```
 
 The final recipe turns each review into 384 numbers with
 [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), a small
 pretrained sentence encoder, and trains a logistic regression on them. The encoder is not
-fine-tuned. It runs locally on a CPU, with no API key.
+fine-tuned. It runs locally on a CPU, with no API key. The scores come from cross-validation, and the
+released model is then fitted on all 995 reviews.
+
+## MLOps
+
+| Need | How it works here |
+|---|---|
+| Retraining | [`release-model.yml`](.github/workflows/release-model.yml) retrains when data, code or dependencies change on `master`, or on request |
+| Quality gate | [`gate.py`](src/restaurant_sentiment/gate.py) stops the release if accuracy is below 87%, if fewer than 36 of the 48 negation pairs are right, or if accuracy falls clearly below the released model |
+| Versioning | Each [release](https://github.com/cerenkasap/restaurant_review_analysis/releases) holds the model, its metrics and the hash of its training data, with a matching Docker image |
+| Rollback | Run the image of an earlier version. `GET /health` shows which version is live |
+| Drift | [`drift.py`](src/restaurant_sentiment/drift.py) compares new reviews with the training reviews on length, negation, meaning and score. It can check a file, and the API checks the last 500 live reviews |
+| Live monitoring | `GET /metrics` reports drift, request times, scores and how often the two models disagree, in the Prometheus format |
+
+Pull requests run the same build and gate, so a worse model is caught before it is merged. The
+image is also started on ARM, because the demo server uses ARM processors.
+
+**Choices and limits**
+
+- The API keeps four numbers for each recent review and never its text.
+- GitHub Releases acts as the model registry because it needs no server.
+- The deploy script blocks `/metrics` from the internet. Nothing collects the metrics or sends alerts yet.
+- Visitors to a demo often click the examples, so live drift there says little about real reviews.
 
 ## Try it
 
-Needs Python 3.12 or newer. The first run downloads the encoder (about 80 MB).
+You need [uv](https://docs.astral.sh/uv/). The first run downloads the encoder (about 80 MB).
 
 ```bash
 git clone https://github.com/cerenkasap/restaurant_review_analysis
 cd restaurant_review_analysis
-pip install -e ".[dev]"
+uv sync --all-extras
 
-restaurant-sentiment "The tacos were great" "The tacos were not great"
+uv run python -m restaurant_sentiment.train          # about 30 seconds on 4 cores
+uv run uvicorn restaurant_sentiment.api:app          # demo at localhost:8000
+uv run restaurant-sentiment "The tacos were great" "The tacos were not great"
 ```
 
 ```
@@ -81,13 +110,18 @@ positive  0.88  The tacos were great
 negative  0.12  The tacos were not great
 ```
 
-To repeat the experiment and the tests:
+To repeat the full comparison and run the tests:
 
 ```bash
-python -m restaurant_sentiment.evaluate   # about 2 minutes on 4 cores
-python -m restaurant_sentiment.plot
-pytest
+uv run python -m restaurant_sentiment.evaluate       # about 2 minutes on 4 cores
+uv run python -m restaurant_sentiment.plot
+uv run pytest
 ```
+
+To run the demo in Docker, use `docker build -t reviews .` and then
+`docker run -p 8000:8000 reviews`. The image trains the model while it builds. To put a release
+online, run [`deploy/deploy.sh`](deploy/deploy.sh) on a server that already runs
+[Book Finder](https://github.com/cerenkasap/book-finder). It shares that server's HTTPS proxy.
 
 ## Where it still fails
 
@@ -131,7 +165,13 @@ src/restaurant_sentiment/
     models.py                 the recipes that are compared
     evaluate.py               cross-validation, intervals and negation pairs
     plot.py                   the figure
-    predict.py                training the final model and the command line tool
+    train.py                  fits the released models
+    gate.py                   decides whether a model may be released
+    drift.py                  compares new reviews with the training reviews
+    explain.py                what each model reads, and which words matter
+    api.py, static/           the demo page and its API
+    predict.py                the command line tool
+scripts/, deploy/             building, checking and running the Docker image
 reports/                      metrics, errors and the figure
 legacy_2022/                  the original scripts and notebook
 tests/

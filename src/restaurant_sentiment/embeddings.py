@@ -50,8 +50,13 @@ def _load():
     tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
     tokenizer.enable_truncation(MAX_TOKENS)
     tokenizer.enable_padding()
+    onnxruntime.disable_telemetry_events()
+    options = onnxruntime.SessionOptions()
+    options.enable_cpu_mem_arena = False
+    # 0 lets the runtime use every core. The API sets 1, because it gets half a core.
+    options.intra_op_num_threads = int(os.environ.get("RESTAURANT_SENTIMENT_THREADS", 0))
     session = onnxruntime.InferenceSession(
-        str(folder / "model.onnx"), providers=["CPUExecutionProvider"]
+        str(folder / "model.onnx"), options, providers=["CPUExecutionProvider"]
     )
     return tokenizer, session
 
