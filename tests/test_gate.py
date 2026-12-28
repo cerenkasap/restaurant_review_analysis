@@ -3,11 +3,11 @@ import copy
 import pytest
 
 from restaurant_sentiment.gate import failures
-from restaurant_sentiment.models import FINAL, REFERENCE
+from restaurant_sentiment.models import BASELINE, FINAL
 
 GOOD = {
     "recipes": {
-        REFERENCE: {"accuracy": 0.78, "accuracy_with_negation": 0.69},
+        BASELINE: {"accuracy": 0.82, "accuracy_with_negation": 0.79},
         FINAL: {
             "accuracy": 0.90,
             "accuracy_with_negation": 0.86,
@@ -36,7 +36,7 @@ def test_gate_passes_a_first_or_equal_model():
     [
         (changed(accuracy=0.85), None, "below the minimum"),
         (changed(both_right=20), None, "negation pairs"),
-        (changed(accuracy_with_negation=0.65), None, "than in 2022"),
+        (changed(accuracy_with_negation=0.75), None, "than by counting words"),
         (changed(accuracy=0.88), GOOD, "accuracy fell"),
         (changed(accuracy_with_negation=0.80), GOOD, "with a negation fell"),
     ],

@@ -28,13 +28,13 @@
         "plain_right": 48,
         "negated_right": 0
       },
-      "gain_over_2022": {
-        "mean": -0.2779,
-        "low": -0.3073,
-        "high": -0.2485
+      "gain_over_baseline": {
+        "mean": -0.3142,
+        "low": -0.3423,
+        "high": -0.2861
       }
     },
-    "2022 cleaning + TF-IDF": {
+    "Stop words removed": {
       "accuracy": 0.7794,
       "fold_sd": 0.0284,
       "accuracy_with_negation": 0.6886,
@@ -44,9 +44,14 @@
         "both_right": 0,
         "plain_right": 44,
         "negated_right": 4
+      },
+      "gain_over_baseline": {
+        "mean": -0.0363,
+        "low": -0.0702,
+        "high": -0.0024
       }
     },
-    "2022 cleaning, negations kept": {
+    "Stop words removed, negations kept": {
       "accuracy": 0.8229,
       "fold_sd": 0.0251,
       "accuracy_with_negation": 0.8147,
@@ -57,13 +62,13 @@
         "plain_right": 46,
         "negated_right": 38
       },
-      "gain_over_2022": {
-        "mean": 0.0435,
-        "low": 0.0186,
-        "high": 0.0685
+      "gain_over_baseline": {
+        "mean": 0.0072,
+        "low": -0.0205,
+        "high": 0.0349
       }
     },
-    "Raw text, word TF-IDF": {
+    "Word counts": {
       "accuracy": 0.8157,
       "fold_sd": 0.0272,
       "accuracy_with_negation": 0.7943,
@@ -73,14 +78,9 @@
         "both_right": 40,
         "plain_right": 44,
         "negated_right": 44
-      },
-      "gain_over_2022": {
-        "mean": 0.0363,
-        "low": 0.0024,
-        "high": 0.0702
       }
     },
-    "Raw text, character TF-IDF": {
+    "Character counts": {
       "accuracy": 0.8345,
       "fold_sd": 0.0198,
       "accuracy_with_negation": 0.8171,
@@ -91,10 +91,10 @@
         "plain_right": 41,
         "negated_right": 35
       },
-      "gain_over_2022": {
-        "mean": 0.0551,
-        "low": 0.0289,
-        "high": 0.0813
+      "gain_over_baseline": {
+        "mean": 0.0188,
+        "low": -0.0032,
+        "high": 0.0408
       }
     },
     "Sentence embeddings": {
@@ -108,10 +108,10 @@
         "plain_right": 42,
         "negated_right": 48
       },
-      "gain_over_2022": {
-        "mean": 0.1203,
-        "low": 0.0894,
-        "high": 0.1512
+      "gain_over_baseline": {
+        "mean": 0.084,
+        "low": 0.0536,
+        "high": 0.1145
       }
     }
   }

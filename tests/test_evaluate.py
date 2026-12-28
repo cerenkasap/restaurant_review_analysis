@@ -48,7 +48,7 @@ def test_pairs_differ_only_by_not():
         assert negated.replace(" not ", " ") == plain
 
 
-@pytest.mark.parametrize("name", ["2022 cleaning + TF-IDF", "Raw text, word TF-IDF"])
+@pytest.mark.parametrize("name", ["Stop words removed", "Word counts"])
 def test_recipes_learn_a_simple_task(name):
     texts = np.array(["good food", "bad food"] * 20, dtype=object)
     labels = np.array([1, 0] * 20)

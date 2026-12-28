@@ -6,7 +6,7 @@ import pytest
 from restaurant_sentiment.text import clean, has_negation
 
 
-def test_2022_cleaning_makes_opposite_reviews_identical():
+def test_removing_stop_words_makes_opposite_reviews_identical():
     assert clean("The crust is not good.") == clean("The crust is good.") == "crust good"
 
 
@@ -30,9 +30,9 @@ def test_words_that_only_look_like_negation(text):
 
 @pytest.mark.parametrize("module", ["api", "predict", "gate", "drift"])
 def test_the_released_image_needs_no_training_libraries(module):
-    """The image leaves out pandas and matplotlib."""
+    """The image leaves out pandas, matplotlib and nltk."""
     code = (
-        "import sys; sys.modules.update(dict.fromkeys(['pandas', 'matplotlib']));"
+        "import sys; sys.modules.update(dict.fromkeys(['pandas', 'matplotlib', 'nltk']));"
         f"import restaurant_sentiment.{module}"
     )
     subprocess.run([sys.executable, "-c", code], check=True)

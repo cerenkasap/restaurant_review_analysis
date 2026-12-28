@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Can it read “not”? Restaurant review sentiment</title>
-<meta name="description" content="Type a restaurant review and compare a 2022 text model, which deleted the word “not”, with its rebuild.">
+<title>Good meal or bad meal? Restaurant review sentiment</title>
+<meta name="description" content="Type a restaurant review. A small language model tells whether it is positive or negative and shows which words decided it.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌮</text></svg>">
 <link rel="stylesheet" href="/static/demo.css">
 </head>
@@ -16,65 +16,66 @@
 <main>
   <header class="hero">
     <div class="caps">Restaurant review sentiment</div>
-    <h1>Can it read “not”?</h1>
-    <p class="lead">My 2022 model cleaned every review before reading it, and the cleaning deleted the word “not”.
-      Type a review to compare that model with the rebuild.</p>
+    <h1>Good meal or bad meal?</h1>
+    <p class="lead">Type a restaurant review. The model reads the whole sentence, tells you whether it is positive or
+      negative, and shows which words decided it.</p>
     <form id="form" class="search">
       <input id="text" maxlength="300" autocomplete="off" spellcheck="false" aria-label="Restaurant review"
-        value="The crust is not good.">
-      <button class="pill caps" type="submit">Compare</button>
+        value="The pasta was cold, but the dessert was amazing!">
+      <button class="pill caps" type="submit">Read it</button>
     </form>
     <div class="chips" id="chips" aria-label="Example reviews">
-      <button type="button">The crust is good.</button>
+      <button type="button">The pasta was cold, but the dessert was amazing!</button>
       <button type="button">The crust is not good.</button>
-      <button type="button">Our waiter was not friendly.</button>
-      <button type="button">The soup was warm, fresh and full of flavor.</button>
+      <button type="button">Best tacos in town.</button>
+      <button type="button">We waited an hour for a table.</button>
       <button type="button">You won't be disappointed.</button>
     </div>
     <p class="status" id="status" role="status"></p>
   </header>
 
-  <section class="cards wrap" aria-label="Both answers">
-    <article class="card" id="old">
-      <h2>2022 model</h2>
-      <p class="kind">Counts words after cleaning</p>
+  <section class="answer-wrap wrap" aria-label="Answer">
+    <article class="card" id="answer">
       <p class="verdict"></p>
       <div class="meter" role="img"><i></i></div>
       <div class="ends"><span>Negative</span><span>Positive</span></div>
-      <h3>What it reads</h3>
+      <h2>Which words decided it</h2>
       <div class="words"></div>
       <p class="note"></p>
     </article>
-    <article class="card" id="new">
-      <h2>Rebuilt model</h2>
-      <p class="kind">Compares the meaning of whole sentences</p>
-      <p class="verdict"></p>
-      <div class="meter" role="img"><i></i></div>
-      <div class="ends"><span>Negative</span><span>Positive</span></div>
-      <h3>What it reads</h3>
-      <div class="words"></div>
-      <p class="note"></p>
-    </article>
+    <p class="legend">
+      <span><b class="w" style="--tint: 45%; --tone: var(--pos)">word</b> pushes towards positive</span>
+      <span><b class="w" style="--tint: 45%; --tone: var(--neg)">word</b> pushes towards negative</span>
+    </p>
   </section>
-  <p class="legend wrap">
-    <span><b class="w deleted">word</b> deleted before reading</span>
-    <span><b class="w" style="--tint: 45%; --tone: var(--pos)">word</b> pushes towards positive</span>
-    <span><b class="w" style="--tint: 45%; --tone: var(--neg)">word</b> pushes towards negative</span>
-  </p>
 
   <section class="block wrap" aria-labelledby="test-title">
-    <h2 id="test-title">One small word, opposite meaning</h2>
-    <p class="sub">Both models answer these four sentences live.</p>
+    <h2 id="test-title">Small changes, different answers</h2>
+    <p class="sub">The model answers these sentences live.</p>
     <div class="scroll">
       <table>
-        <thead><tr><th scope="col">Review</th><th scope="col">2022 model</th><th scope="col">Rebuilt model</th></tr></thead>
-        <tbody id="pairs"></tbody>
+        <thead><tr><th scope="col">Review</th><th scope="col">Answer</th><th scope="col">How sure</th></tr></thead>
+        <tbody id="examples"></tbody>
       </table>
     </div>
   </section>
 
+  <section class="block wrap" aria-labelledby="why-title">
+    <h2 id="why-title">Why I built it this way</h2>
+    <div class="reasons">
+      <div class="result"><h3>Meaning, not word counts</h3>
+        <p>A small pretrained language model turns each sentence into 384 numbers that capture its meaning. A simple
+          classifier learns from those.</p></div>
+      <div class="result"><h3>Small and private</h3>
+        <p>It runs on half a processor core with no paid AI service, and it does not store what you type.</p></div>
+      <div class="result"><h3>Tested where it is hard</h3>
+        <p>Words like “not” flip the meaning of a review, so I score those reviews separately and every new version
+          has to pass that test.</p></div>
+    </div>
+  </section>
+
   <section class="block wrap" aria-labelledby="results-title">
-    <h2 id="results-title">Results on reviews the models had not seen</h2>
+    <h2 id="results-title">Results on reviews it had not seen</h2>
     <p class="sub" id="protocol"></p>
     <div class="results" id="results"></div>
     <p class="sub small" id="caveat"></p>
@@ -84,9 +85,9 @@
     <h2 id="live-title">How a new version goes live</h2>
     <p class="sub">Any change to the data, the code or a library starts this again.</p>
     <ol class="steps">
-      <li><b>Train</b><span id="step-train">Fit both models on the labelled reviews</span></li>
-      <li><b>Test</b><span>Score them with repeated cross-validation</span></li>
-      <li><b>Quality gate</b><span>Stop if accuracy falls or “not” is misread again</span></li>
+      <li><b>Train</b><span id="step-train">Fit the model on the labelled reviews</span></li>
+      <li><b>Test</b><span>Score it with repeated cross-validation</span></li>
+      <li><b>Quality gate</b><span>Stop if accuracy falls or “not” is misread</span></li>
       <li><b>Release</b><span id="step-release">Publish a numbered model and Docker image</span></li>
       <li><b>Watch</b><span>Compare live reviews with the training reviews</span></li>
     </ol>

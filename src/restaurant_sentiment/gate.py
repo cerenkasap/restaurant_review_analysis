@@ -1,7 +1,7 @@
 """Decide whether a newly trained model may be released.
 
-Compares the candidate's cross-validated metrics with fixed limits, with the 2022 recipe, and
-with the released model's metrics.
+Compares the candidate's cross-validated metrics with fixed limits, with a word-count baseline,
+and with the released model's metrics.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from .models import FINAL, REFERENCE
+from .models import BASELINE, FINAL
 
 MIN_ACCURACY = 0.87
 MIN_PAIR_SHARE = 0.75
@@ -21,15 +21,15 @@ NEGATION_TOLERANCE = 0.03
 
 
 def failures(candidate: dict, released: dict | None) -> list[str]:
-    new, old_recipe = candidate["recipes"][FINAL], candidate["recipes"][REFERENCE]
+    new, baseline = candidate["recipes"][FINAL], candidate["recipes"][BASELINE]
     pairs = new["negation_pairs"]
     problems = []
     if new["accuracy"] < MIN_ACCURACY:
         problems.append(f"accuracy {new['accuracy']:.3f} is below the minimum of {MIN_ACCURACY}")
     if pairs["both_right"] < MIN_PAIR_SHARE * pairs["pairs"]:
         problems.append(f"only {pairs['both_right']} of {pairs['pairs']} negation pairs are right")
-    if new["accuracy_with_negation"] <= old_recipe["accuracy_with_negation"]:
-        problems.append("reviews with a negation are not handled better than in 2022")
+    if new["accuracy_with_negation"] <= baseline["accuracy_with_negation"]:
+        problems.append("reviews with a negation are not handled better than by counting words")
     if released:
         live = released["recipes"][FINAL]
         for key, label, tolerance in [

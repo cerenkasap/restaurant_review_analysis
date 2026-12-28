@@ -6,8 +6,8 @@ services:
     image: ghcr.io/cerenkasap/restaurant_review_analysis:${VERSION:-latest}
     pull_policy: always
     restart: unless-stopped
-    # Limits, so this demo can never starve the others. It normally uses about 450 MB.
-    mem_limit: 640m
+    # Limits, so this demo can never starve the others. It normally uses about 300 MB.
+    mem_limit: 512m
     cpus: 0.5
     read_only: true
     tmpfs: [/tmp]

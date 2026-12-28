@@ -18,11 +18,11 @@ MODEL_PATH = Path("artifacts/model.joblib")
 def load_model(path: Path = MODEL_PATH):
     """Return the final recipe, trained now if there is no saved model."""
     if path.exists():
-        return joblib.load(path)["new"]
+        return joblib.load(path)["model"]
     from .train import fit_bundle  # needs the training libraries
 
     print("No saved model yet. Training one, which takes a few seconds.")
-    return fit_bundle()["new"]
+    return fit_bundle()["model"]
 
 
 def main(argv: list[str] | None = None) -> None:

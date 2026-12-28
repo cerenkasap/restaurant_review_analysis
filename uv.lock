@@ -1270,7 +1270,6 @@ version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "joblib" },
-    { name = "nltk" },
     { name = "numpy" },
     { name = "onnxruntime" },
     { name = "scikit-learn" },
@@ -1285,6 +1284,7 @@ api = [
 ]
 train = [
     { name = "matplotlib" },
+    { name = "nltk" },
     { name = "pandas" },
     { name = "scipy" },
 ]
@@ -1301,7 +1301,7 @@ requires-dist = [
     { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.115" },
     { name = "joblib", specifier = ">=1.4" },
     { name = "matplotlib", marker = "extra == 'train'", specifier = ">=3.8" },
-    { name = "nltk", specifier = ">=3.9" },
+    { name = "nltk", marker = "extra == 'train'", specifier = ">=3.9" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "onnxruntime", specifier = ">=1.18" },
     { name = "pandas", marker = "extra == 'train'", specifier = ">=2.2" },

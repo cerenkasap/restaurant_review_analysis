@@ -1,4 +1,4 @@
-"""Train the 2022 recipe and the final recipe on all reviews and save them for the API.
+"""Train the final recipe on all reviews and save it for the API.
 
 Writes ``artifacts/model.joblib`` and ``artifacts/metrics.json``. The metrics come from
 cross-validation, so no review is scored by a model that saw it.
@@ -19,24 +19,22 @@ from .data import DATA_PATH, load_reviews
 from .drift import build_profile
 from .embeddings import embed
 from .evaluate import summarise
-from .models import FINAL, REFERENCE, build_recipes
+from .models import BASELINE, FINAL, build_recipes
 
 ARTIFACTS = Path("artifacts")
 
 
 def fit_bundle() -> dict:
-    """Fit both recipes on every review, with the profile that the drift check needs."""
+    """Fit the final recipe on every review, with the profile that the drift check needs."""
     reviews = load_reviews()
     texts, labels = reviews["text"].to_numpy(dtype=object), reviews["label"].to_numpy()
     vectors = embed(list(texts))
     known = dict(zip(texts, vectors, strict=True))
-    recipes = build_recipes(known)
-    old = recipes[REFERENCE].fit(texts, labels).best_estimator_
-    new = recipes[FINAL].fit(texts, labels).best_estimator_
-    scores = new.predict_proba(texts)[:, 1]
+    model = build_recipes(known)[FINAL].fit(texts, labels).best_estimator_
+    scores = model.predict_proba(texts)[:, 1]
     # Drop the vectors, so the reviews are not saved inside the model.
-    new.set_params(embed__known=None)
-    return {"old": old, "new": new, "profile": build_profile(list(texts), vectors, scores)}
+    model.set_params(embed__known=None)
+    return {"model": model, "profile": build_profile(list(texts), vectors, scores)}
 
 
 def main() -> None:
@@ -44,7 +42,7 @@ def main() -> None:
     parser.add_argument("--artifacts", type=Path, default=ARTIFACTS)
     args = parser.parse_args()
 
-    metrics, _, _ = summarise([REFERENCE, FINAL])
+    metrics, _, _ = summarise([BASELINE, FINAL])
     metrics["data_sha256"] = hashlib.sha256(DATA_PATH.read_bytes()).hexdigest()
     bundle = fit_bundle()
     bundle["metrics"] = metrics
