@@ -7,6 +7,8 @@ TF-IDF model with 77% accuracy. When I went back to its mistakes, I found that a
 deleting the word "not". Fixing that, and then moving to sentence embeddings, took
 cross-validated accuracy **from 78% to 90%** on the same reviews.
 
+**[Try the live demo](https://reviews.cerenkasap.ca):** type a review and watch both models read it.
+
 | Review | After the 2022 cleaning |
 |---|---|
 | The crust is good. | `crust good` |
@@ -15,9 +17,9 @@ cross-validated accuracy **from 78% to 90%** on the same reviews.
 NLTK's English stop word list contains "not", "no" and "nor", so these two reviews became the
 same input. No classifier could tell them apart, and the 2022 project had compared six.
 
-The demo page runs both models side by side and shows what each one reads:
+The demo runs both models side by side and shows what each one reads:
 
-![Demo: the 2022 model reads "crust good" and says positive, the rebuilt model says negative](docs/demo.png)
+[![Demo: the 2022 model reads "crust good" and says positive, the rebuilt model says negative](docs/demo.png)](https://reviews.cerenkasap.ca)
 
 ## Results
 
